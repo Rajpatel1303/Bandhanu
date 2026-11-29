@@ -95,7 +95,7 @@ export interface CartItem {
 }
 
 export type ActiveView = 'store' | 'admin';
-export type CustomerPage = 'home' | 'catalogue' | 'product' | 'contact' | 'about' | 'wishlist' | '404';
+export type CustomerPage = 'home' | 'catalogue' | 'product' | 'contact' | 'about' | 'process' | 'wishlist' | '404';
 export type AdminTab = 'analytics' | 'products' | 'categories' | 'banners' | 'cms' | 'theme' | 'settings';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info' | 'royal';
@@ -288,6 +288,34 @@ export interface CustomThemeSettings {
   };
 }
 
+export interface ProcessStageItem {
+  id: string;
+  step: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  image: string;
+  imageOnLeft: boolean;
+  alt?: string;
+}
+
+export interface SiteProcessPage {
+  heroEyebrow: string;
+  heroTitle: string;
+  heroDescription: string;
+  heroCtaText: string;
+  heroImage: string;
+  stages: ProcessStageItem[];
+  bannerTitle: string;
+  bannerSubtitle: string;
+  bannerBtnText: string;
+  bannerBtnLink?: string;
+  teaserBadge: string;
+  teaserHeading: string;
+  teaserSubtitle: string;
+  teaserBtnText: string;
+}
+
 export interface UniversalSiteContent {
   announcement: SiteAnnouncement;
   hero: SiteHero;
@@ -296,5 +324,6 @@ export interface UniversalSiteContent {
   toggles: SectionToggles;
   craftJourney?: SiteCraftJourney;
   customOrder?: SiteCustomOrder;
+  processPage?: SiteProcessPage;
   theme?: CustomThemeSettings;
 }

@@ -12,7 +12,9 @@ import {
   UniversalSiteContent,
   CartItem,
   CustomThemeSettings,
-  SiteCraftJourney
+  SiteCraftJourney,
+  SiteProcessPage,
+  ProcessStageItem
 } from '../types';
 import {
   INITIAL_PRODUCTS,
@@ -25,7 +27,76 @@ import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { getWhatsAppDirectUrl, openWhatsAppDirect } from '../utils/whatsapp';
 import { useNotification } from './NotificationContext';
 
+export const DEFAULT_PROCESS_PAGE: SiteProcessPage = {
+  heroEyebrow: 'THE JOURNEY OF',
+  heroTitle: 'Our Process',
+  heroDescription: 'From a simple dot to a timeless piece — explore the beautiful journey of Bandhani.',
+  heroCtaText: 'Discover the Craft',
+  heroImage: '/images/process-hero-silk.jpg',
+  stages: [
+    {
+      id: 'process-stage-1',
+      step: '01',
+      title: 'Printing',
+      subtitle: 'Hand-carved wooden blocks',
+      description: "The journey begins with hand block printing, where traditional wooden blocks create the base for Bandhani's intricate design.",
+      image: '/images/process-step-1.jpg',
+      imageOnLeft: true,
+      alt: 'Hand block printing base motifs on fabric with wooden block'
+    },
+    {
+      id: 'process-stage-2',
+      step: '02',
+      title: 'Tying',
+      subtitle: 'Thousands of micro-knots',
+      description: 'Skilled hands tie the fabric with fine threads, creating tiny knots that form the signature dots of Bandhani.',
+      image: '/images/process-step-2.jpg',
+      imageOnLeft: false,
+      alt: 'Master artisan pinching and binding micro silk knots with thread'
+    },
+    {
+      id: 'process-stage-3',
+      step: '03',
+      title: 'Dyeing',
+      subtitle: 'Vibrant natural dye vats',
+      description: 'The tied fabric is then dyed in natural and vibrant colours, giving life to the patterns.',
+      image: '/images/process-step-3.jpg',
+      imageOnLeft: true,
+      alt: 'Immersion of tied textile in natural fermented dye vat'
+    },
+    {
+      id: 'process-stage-4',
+      step: '04',
+      title: 'Drying',
+      subtitle: 'Sun-kissed setting',
+      description: 'The dyed fabric is carefully dried under the sun, allowing the colours to set beautifully.',
+      image: '/images/process-step-4.jpg',
+      imageOnLeft: false,
+      alt: 'Dyed indigo Bandhani fabrics drying under the open sun'
+    },
+    {
+      id: 'process-stage-5',
+      step: '05',
+      title: 'The Final Piece',
+      subtitle: 'Heirloom unveiled',
+      description: 'After untying, a masterpiece is revealed — a fabric full of dots, stories and tradition.',
+      image: '/images/process-step-5.jpg',
+      imageOnLeft: true,
+      alt: 'Exquisite opened Bandhani silk drape with golden zari border'
+    }
+  ],
+  bannerTitle: 'A Craft Rooted in Tradition',
+  bannerSubtitle: 'Handmade with love, for you.',
+  bannerBtnText: 'Explore Our Collection',
+  bannerBtnLink: 'catalogue',
+  teaserBadge: 'The Heritage Craft',
+  teaserHeading: 'The Journey of Our Process',
+  teaserSubtitle: 'From a single hand-tied dot to a timeless heirloom masterpiece — explore the 5 sacred stages of authentic Bandhani.',
+  teaserBtnText: 'Explore Full 5-Stage Process'
+};
+
 export const INITIAL_SITE_CONTENT: UniversalSiteContent = {
+  processPage: DEFAULT_PROCESS_PAGE,
   announcement: {
     enabled: true,
     text: 'Welcome to Bandhanu • Where Heritage Meets Style',
@@ -34,13 +105,13 @@ export const INITIAL_SITE_CONTENT: UniversalSiteContent = {
     ctaLink: ''
   },
   hero: {
-    badge: 'BANDHANU: EVERY KNOT, A STORY',
-    heading: 'Welcome to Bandhanu',
+    badge: 'Special Drop 2026',
+    heading: 'BANDHANU',
     highlight: 'where heritage meets style.',
-    description: 'Explore our exclusive handcrafted Bandhani garments, stoles, and fabrics, designed for every occasion. Start your journey into a living heritage of knots, patterns, and timeless artistry.',
-    primaryBtnText: 'Explore Collection',
+    description: 'By Nuaman Khatri ',
+    primaryBtnText: 'Explore Catalogue',
     secondaryBtnText: 'Enquire via WhatsApp Concierge',
-    knotBadgeText: '~25,000 Knots',
+    knotBadgeText: '',
     knotBadgeSub: 'Micro Rai Bandhej',
     heroImage: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1200&q=85',
     heroProductTitle: 'Royal Shikargah Gharchola',
@@ -223,6 +294,7 @@ interface StoreContextType {
   enquiryLogs: EnquiryLog[];
   siteContent: UniversalSiteContent;
   dbStatus: 'connected' | 'local';
+  isInitialLoading: boolean;
   setSupabaseCredentials: (url: string, anonKey: string) => Promise<boolean>;
 
   // Content CMS
@@ -521,6 +593,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         } else {
           parsed.about = INITIAL_SITE_CONTENT.about;
         }
+        if (parsed?.processPage) {
+          parsed.processPage = {
+            ...DEFAULT_PROCESS_PAGE,
+            ...parsed.processPage,
+            stages:
+              Array.isArray(parsed.processPage.stages) && parsed.processPage.stages.length > 0
+                ? parsed.processPage.stages
+                : DEFAULT_PROCESS_PAGE.stages
+          };
+        } else {
+          parsed.processPage = DEFAULT_PROCESS_PAGE;
+        }
         return parsed;
       }
       return INITIAL_SITE_CONTENT;
@@ -631,6 +715,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Dynamic Theme Management
   const [dbStatus, setDbStatus] = useState<'connected' | 'local'>('local');
 
+  // Initial cloud synchronization state for first-time visitors
+  const [isInitialLoading, setIsInitialLoading] = useState<boolean>(() => {
+    try {
+      const hasContent = Boolean(getStored(STORAGE_KEYS.SITE_CONTENT, 'bandhanu_site_content_v7'));
+      return !hasContent;
+    } catch {
+      return true;
+    }
+  });
+
   const setSupabaseCredentials = async (url: string, anonKey: string): Promise<boolean> => {
     try {
       localStorage.setItem('bandhanu_supabase_url', url.trim());
@@ -708,6 +802,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Load live data from Cloudflare D1 Cloud Database (and Supabase fallback)
   useEffect(() => {
+    // Safety failsafe timer: Ensure visitor is never trapped on loader on ultra-slow/offline connections
+    const safetyTimer = setTimeout(() => {
+      setIsInitialLoading(false);
+    }, 3500);
+
     const fetchLiveCloudData = async () => {
       // 1. Try Cloudflare D1 backend API first
       try {
@@ -768,6 +867,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         if (connectedToD1) {
           setDbStatus('connected');
+          setIsInitialLoading(false);
           return;
         }
       } catch (e) {
@@ -777,6 +877,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       // 2. Supabase fallback if configured
       if (!isSupabaseConfigured) {
         setDbStatus('local');
+        setIsInitialLoading(false);
         return;
       }
 
@@ -818,10 +919,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       } catch (err) {
         console.warn('Supabase live fetch notice:', err);
+      } finally {
+        setIsInitialLoading(false);
       }
     };
 
     fetchLiveCloudData();
+    return () => clearTimeout(safetyTimer);
   }, []);
 
   // URL Hash Routing Synchronization (Dedicated routes & Secret studio route)
@@ -874,6 +978,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       if (raw === 'about') {
         setCurrentPage('about');
+        setSelectedProductId(null);
+        return;
+      }
+      if (raw === 'process' || raw === 'our-process') {
+        setCurrentPage('process');
         setSelectedProductId(null);
         return;
       }
@@ -1557,6 +1666,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         enquiryLogs,
         siteContent,
         dbStatus,
+        isInitialLoading,
         setSupabaseCredentials,
         updateSiteContent,
         theme,

@@ -6,6 +6,7 @@ import { Navbar } from './components/common/Navbar';
 import { Footer } from './components/common/Footer';
 import { FloatingWhatsApp } from './components/common/FloatingWhatsApp';
 import { QuickViewModal } from './components/common/QuickViewModal';
+import { InitialLuxuryLoader } from './components/common/InitialLuxuryLoader';
 
 
 // Dedicated Customer Pages (100% Public Storefront)
@@ -14,6 +15,7 @@ import { CataloguePage } from './pages/CataloguePage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { ContactPage } from './pages/ContactPage';
 import { AboutPage } from './pages/AboutPage';
+import { ProcessPage } from './pages/ProcessPage';
 import { WishlistPage } from './pages/WishlistPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
@@ -36,7 +38,8 @@ const AppContent: React.FC = () => {
     selectedProductId,
     isStudioAuthenticated,
     loginStudio,
-    setCurrentPage
+    setCurrentPage,
+    isInitialLoading
   } = useStore();
 
   // If in Secret Studio Atelier (#/studio-access)
@@ -79,6 +82,8 @@ const AppContent: React.FC = () => {
         return <ContactPage />;
       case 'about':
         return <AboutPage />;
+      case 'process':
+        return <ProcessPage />;
       case 'wishlist':
         return <WishlistPage />;
       case '404':
@@ -91,18 +96,21 @@ const AppContent: React.FC = () => {
 
   // Customer Storefront (100% Clean - Zero Admin Traces)
   return (
-    <div className="min-h-screen flex flex-col bg-heritage-cream dark:bg-heritage-darkSurface text-heritage-charcoal selection:bg-heritage-gold/30 selection:text-heritage-crimson">
-      <Navbar />
+    <>
+      <InitialLuxuryLoader isLoading={isInitialLoading} />
+      <div className="min-h-screen flex flex-col bg-heritage-cream dark:bg-heritage-darkSurface text-heritage-charcoal selection:bg-heritage-gold/30 selection:text-heritage-crimson">
+        <Navbar />
 
-      <main className="flex-grow">
-        {renderCurrentPage()}
-      </main>
+        <main className="flex-grow">
+          {renderCurrentPage()}
+        </main>
 
-      <Footer />
+        {currentPage !== 'process' && <Footer />}
 
-      <FloatingWhatsApp />
-      <QuickViewModal />
-    </div>
+        <FloatingWhatsApp />
+        <QuickViewModal />
+      </div>
+    </>
   );
 };
 

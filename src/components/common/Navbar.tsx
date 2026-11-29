@@ -34,7 +34,7 @@ export const Navbar: React.FC = () => {
         : `https://instagram.com/${profile.instagramHandle.replace('@', '')}`)
     : 'https://instagram.com';
 
-  const handleNavClick = (page: 'home' | 'catalogue' | 'about' | 'contact' | 'wishlist') => {
+  const handleNavClick = (page: 'home' | 'catalogue' | 'about' | 'process' | 'contact' | 'wishlist') => {
     setSelectedProductId(null);
     setCurrentPage(page);
     setMobileMenuOpen(false);
@@ -156,6 +156,20 @@ export const Navbar: React.FC = () => {
               </button>
 
               <button
+                onClick={() => handleNavClick('process')}
+                className={`text-sm tracking-wide transition-all relative py-1 font-medium cursor-pointer ${
+                  currentPage === 'process'
+                    ? 'text-[#4A121A] font-semibold'
+                    : 'text-[#241E1C]/80 hover:text-[#4A121A]'
+                }`}
+              >
+                Our Process
+                {currentPage === 'process' && (
+                  <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#4A121A] rounded-full" />
+                )}
+              </button>
+
+              <button
                 onClick={() => handleNavClick('contact')}
                 className={`text-sm tracking-wide transition-all relative py-1 font-medium cursor-pointer ${
                   currentPage === 'contact'
@@ -271,6 +285,16 @@ export const Navbar: React.FC = () => {
                 }`}
               >
                 Our Story
+              </button>
+              <button
+                onClick={() => handleNavClick('process')}
+                className={`block w-full text-left px-4 py-2.5 rounded-lg text-sm font-medium ${
+                  currentPage === 'process'
+                    ? 'bg-[#4A121A] text-white'
+                    : 'text-[#241E1C] hover:bg-[#F5EFE6]'
+                }`}
+              >
+                Our Process
               </button>
               <button
                 onClick={() => handleNavClick('contact')}

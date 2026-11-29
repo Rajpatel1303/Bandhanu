@@ -5,6 +5,7 @@ import { FeaturedCategories } from '../components/customer/FeaturedCategories';
 import { ProductCard } from '../components/customer/ProductCard';
 import { CustomOrderSection } from '../components/customer/CustomOrderSection';
 import { OurStorySection } from '../components/customer/OurStorySection';
+import { OurProcessTeaser } from '../components/customer/OurProcessTeaser';
 import { ContactSection } from '../components/customer/ContactSection';
 import { BandhaniMotifDivider } from '../components/common/BandhaniMotifDivider';
 import { ArrowRight, Sparkles, MessageCircle } from 'lucide-react';
@@ -100,6 +101,9 @@ export const HomePage: React.FC = () => {
 
       {/* 6. About Our Lineage & Artisan Story */}
       <OurStorySection />
+
+      {/* 6.5. Process Showcase Card (Direct redirect to /#process) */}
+      <OurProcessTeaser />
 
       {/* 7. Contact & Studio Atelier Section */}
       <ContactSection />

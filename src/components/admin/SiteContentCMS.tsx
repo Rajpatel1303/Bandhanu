@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useStore } from '../../context/StoreContext';
-import { UniversalSiteContent, SiteCustomOrder } from '../../types';
+import { useStore, DEFAULT_PROCESS_PAGE } from '../../context/StoreContext';
+import { UniversalSiteContent, SiteCustomOrder, SiteProcessPage, ProcessStageItem } from '../../types';
 import { MediaUploader } from './MediaUploader';
 import {
   Sparkles,
@@ -85,7 +85,7 @@ const DEFAULT_CUSTOM_ORDER: SiteCustomOrder = {
 export const SiteContentCMS: React.FC = () => {
   const { siteContent, updateSiteContent } = useStore();
 
-  const [activeTab, setActiveTab] = useState<'hero' | 'customOrder' | 'about' | 'contact' | 'announcement' | 'toggles'>('hero');
+  const [activeTab, setActiveTab] = useState<'hero' | 'process' | 'customOrder' | 'about' | 'contact' | 'announcement' | 'toggles'>('hero');
   const [rawFormData, setRawFormData] = useState<UniversalSiteContent>(siteContent);
   const [savedToast, setSavedToast] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -99,11 +99,20 @@ export const SiteContentCMS: React.FC = () => {
 
   const currentAbout = rawFormData.about || DEFAULT_ABOUT;
   const currentCustomOrder = rawFormData.customOrder || DEFAULT_CUSTOM_ORDER;
+  const currentProcess = rawFormData.processPage || DEFAULT_PROCESS_PAGE;
   const formData: UniversalSiteContent = {
     ...rawFormData,
     about: {
       ...DEFAULT_ABOUT,
       ...currentAbout
+    },
+    processPage: {
+      ...DEFAULT_PROCESS_PAGE,
+      ...currentProcess,
+      stages:
+        Array.isArray(currentProcess.stages) && currentProcess.stages.length > 0
+          ? currentProcess.stages
+          : DEFAULT_PROCESS_PAGE.stages
     },
     customOrder: {
       ...DEFAULT_CUSTOM_ORDER,
@@ -262,6 +271,62 @@ export const SiteContentCMS: React.FC = () => {
     setNewPattern('');
   };
 
+  // Process Page & Stage Handlers
+  const updateProcessHero = (field: keyof SiteProcessPage, val: any) => {
+    setFormData({
+      ...formData,
+      processPage: {
+        ...(formData.processPage || DEFAULT_PROCESS_PAGE),
+        [field]: val
+      }
+    });
+  };
+
+  const updateProcessStage = (index: number, updates: Partial<ProcessStageItem>) => {
+    const currentStages = [...(formData.processPage?.stages || DEFAULT_PROCESS_PAGE.stages)];
+    currentStages[index] = { ...currentStages[index], ...updates };
+    setFormData({
+      ...formData,
+      processPage: {
+        ...(formData.processPage || DEFAULT_PROCESS_PAGE),
+        stages: currentStages
+      }
+    });
+  };
+
+  const deleteProcessStage = (index: number) => {
+    const currentStages = [...(formData.processPage?.stages || DEFAULT_PROCESS_PAGE.stages)].filter((_, i) => i !== index);
+    setFormData({
+      ...formData,
+      processPage: {
+        ...(formData.processPage || DEFAULT_PROCESS_PAGE),
+        stages: currentStages
+      }
+    });
+  };
+
+  const addProcessStage = () => {
+    const currentStages = [...(formData.processPage?.stages || DEFAULT_PROCESS_PAGE.stages)];
+    const nextStepNum = String(currentStages.length + 1).padStart(2, '0');
+    const newStage: ProcessStageItem = {
+      id: `process-stage-${Date.now()}`,
+      step: nextStepNum,
+      title: 'New Stage',
+      subtitle: 'Artisan Technique',
+      description: 'Describe this stage of the handcrafted Bandhani creation process in detail.',
+      image: '/images/process-hero-silk.jpg',
+      imageOnLeft: currentStages.length % 2 === 0,
+      alt: 'Artisan craft stage'
+    };
+    setFormData({
+      ...formData,
+      processPage: {
+        ...(formData.processPage || DEFAULT_PROCESS_PAGE),
+        stages: [...currentStages, newStage]
+      }
+    });
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (updateTimeoutRef.current) clearTimeout(updateTimeoutRef.current);
@@ -325,11 +390,12 @@ export const SiteContentCMS: React.FC = () => {
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 border-b border-heritage-gold/20">
         {[
           { id: 'hero', label: '1. Hero Banner', icon: Sparkles },
-          { id: 'customOrder', label: '2. Custom Orders & Bespoke Studio', icon: Scissors },
-          { id: 'about', label: '3. About & Lineage', icon: FileText },
-          { id: 'contact', label: '4. Studio Contact & Hours', icon: Phone },
-          { id: 'announcement', label: '5. Announcement Bar', icon: Layers },
-          { id: 'toggles', label: '6. Section Visibility', icon: ToggleRight }
+          { id: 'process', label: '2. Our Process & Stages', icon: Compass },
+          { id: 'customOrder', label: '3. Custom Orders & Bespoke Studio', icon: Scissors },
+          { id: 'about', label: '4. About & Lineage', icon: FileText },
+          { id: 'contact', label: '5. Studio Contact & Hours', icon: Phone },
+          { id: 'announcement', label: '6. Announcement Bar', icon: Layers },
+          { id: 'toggles', label: '7. Section Visibility', icon: ToggleRight }
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -352,303 +418,389 @@ export const SiteContentCMS: React.FC = () => {
 
       {/* Form Content */}
       <form onSubmit={handleSave} className="space-y-6">
-        {/* TAB: CRAFT JOURNEY (DEPRECATED) */}
-        {(activeTab as any) === 'craft' && (
-          <div className="p-6 rounded-3xl bg-white dark:bg-heritage-darkCard border border-heritage-gold/30 shadow-md space-y-6">
-            <div className="flex items-center justify-between border-b border-heritage-gold/20 pb-3">
-              <div>
-                <h3 className="font-serif font-bold text-lg text-heritage-charcoal dark:text-white">
-                  Craft Journey ("The Journey of a Hand-Tied Dot")
-                </h3>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  Change photos, titles, phases, captions, descriptions, and heritage notes for all 3 stages.
-                </p>
-              </div>
-            </div>
+        {/* TAB: OUR PROCESS & STAGES */}
+        {activeTab === 'process' && (
+          <div className="space-y-6">
+            {/* Header Card */}
+            <div className="p-6 rounded-3xl bg-white dark:bg-heritage-darkCard border border-heritage-gold/30 shadow-md">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-heritage-gold/20 pb-4 mb-6">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-heritage-crimson/10 text-heritage-crimson dark:text-heritage-gold text-xs font-bold uppercase tracking-wider mb-1.5">
+                    <Compass className="w-3.5 h-3.5" />
+                    <span>Live Process CMS</span>
+                  </div>
+                  <h3 className="font-serif font-bold text-xl text-heritage-charcoal dark:text-white">
+                    Our Process Page & Home Teaser Configuration
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 max-w-2xl">
+                    Edit all copy, images, and stages for the dedicated <strong>"Our Process"</strong> page and the <strong>Home Page Teaser Card</strong>. All changes instantly sync across both sections in real time.
+                  </p>
+                </div>
 
-            {/* Section Header Settings */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-heritage-charcoal dark:text-gray-200 uppercase tracking-wider mb-1">
-                  Section Kicker Badge
-                </label>
-                <input
-                  type="text"
-                  value={formData.craftJourney?.badge || 'Living Craft In Action'}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      craftJourney: {
-                        ...(formData.craftJourney || ({} as any)),
-                        badge: e.target.value
-                      }
-                    })
-                  }
-                  className="w-full p-2.5 rounded-xl border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-heritage-charcoal dark:text-gray-200 uppercase tracking-wider mb-1">
-                  Main Section Headline
-                </label>
-                <input
-                  type="text"
-                  value={formData.craftJourney?.heading || 'The Journey of a Hand-Tied Dot'}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      craftJourney: {
-                        ...(formData.craftJourney || ({} as any)),
-                        heading: e.target.value
-                      }
-                    })
-                  }
-                  className="w-full p-2.5 rounded-xl border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs"
-                />
-              </div>
-            </div>
-
-            {/* Stages Editor Cards (Stage 1, Stage 2, Stage 3) */}
-            <div className="space-y-6 pt-2">
-              <h4 className="font-serif font-bold text-sm text-heritage-charcoal dark:text-white flex items-center gap-2">
-                <Camera className="w-4 h-4 text-heritage-gold" />
-                <span>The 3 Living Craft Stages (Photos & Text)</span>
-              </h4>
-
-              {(formData.craftJourney?.stages || []).map((stageItem, index) => (
-                <div
-                  key={index}
-                  className="p-5 rounded-2xl bg-heritage-sand/20 dark:bg-heritage-darkSurface border border-heritage-gold/25 space-y-4"
+                <button
+                  type="button"
+                  onClick={addProcessStage}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-heritage-crimson hover:bg-heritage-crimson/90 text-white text-xs font-bold shadow-md transition-all cursor-pointer self-start sm:self-auto shrink-0"
                 >
-                  <div className="flex items-center justify-between border-b border-heritage-gold/15 pb-2">
-                    <span className="font-serif font-bold text-xs sm:text-sm text-heritage-crimson dark:text-heritage-gold">
-                      Stage {stageItem.step || `0${index + 1}`} • {stageItem.phase}
-                    </span>
-                    <span className="text-[10px] text-gray-400 font-mono">Stage #{index + 1}</span>
+                  <Plus className="w-4 h-4" />
+                  <span>Add New Stage</span>
+                </button>
+              </div>
+
+              {/* 1. PROCESS PAGE HERO SECTION */}
+              <div className="space-y-4 mb-8">
+                <h4 className="font-serif font-bold text-base text-heritage-charcoal dark:text-white flex items-center gap-2 border-b border-heritage-gold/15 pb-2">
+                  <Sparkles className="w-4 h-4 text-heritage-gold" />
+                  <span>1. Process Page Hero Banner</span>
+                </h4>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                  {/* Left: Hero Image Preview & Uploader */}
+                  <div className="md:col-span-5 space-y-3">
+                    <label className="block text-xs font-bold text-heritage-charcoal dark:text-gray-200 uppercase tracking-wider">
+                      Hero Silk Image
+                    </label>
+                    <div className="relative aspect-[16/10] rounded-2xl overflow-hidden border border-heritage-gold/30 bg-heritage-sand/20 shadow-inner group">
+                      <img
+                        src={formData.processPage?.heroImage || '/images/process-hero-silk.jpg'}
+                        alt="Hero Silk"
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          (e.target as HTMLElement).setAttribute('src', '/images/process-hero-silk.jpg');
+                        }}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <MediaUploader
+                        folder="cms"
+                        multiple={false}
+                        title="Upload Hero Silk Photo"
+                        onImagesSelected={(urls) => {
+                          if (urls[0]) updateProcessHero('heroImage', urls[0]);
+                        }}
+                      />
+                      <input
+                        type="text"
+                        value={formData.processPage?.heroImage || ''}
+                        onChange={(e) => updateProcessHero('heroImage', e.target.value)}
+                        placeholder="Or enter direct image URL"
+                        className="w-full p-2.5 rounded-xl border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs"
+                      />
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-                    {/* Left: Photo Preview & URL input */}
-                    <div className="md:col-span-5 space-y-2">
-                      <div className="aspect-[4/3] w-full rounded-xl overflow-hidden bg-gray-100 border border-heritage-gold/30 relative">
-                        <img
-                          src={stageItem.image}
-                          alt={stageItem.title}
-                          className="w-full h-full object-cover object-center"
-                          onError={(e) => {
-                            (e.target as HTMLElement).setAttribute('src', 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=800&q=80');
-                          }}
-                        />
-                      </div>
+                  {/* Right: Hero Typography Inputs */}
+                  <div className="md:col-span-7 space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-heritage-charcoal dark:text-gray-300 uppercase tracking-wider mb-1">
-                          Photo Image URL
+                        <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                          Eyebrow Tagline
                         </label>
                         <input
                           type="text"
-                          value={stageItem.image}
-                          onChange={(e) => {
-                            const newStages = [...(formData.craftJourney?.stages || [])];
-                            newStages[index] = { ...stageItem, image: e.target.value };
-                            setFormData({
-                              ...formData,
-                              craftJourney: {
-                                ...(formData.craftJourney || ({} as any)),
-                                stages: newStages
-                              }
-                            });
-                          }}
-                          className="w-full p-2 rounded-lg border border-heritage-gold/30 bg-white dark:bg-heritage-darkCard dark:text-white text-xs font-mono"
-                          placeholder="https://..."
+                          value={formData.processPage?.heroEyebrow || 'THE JOURNEY OF'}
+                          onChange={(e) => updateProcessHero('heroEyebrow', e.target.value)}
+                          className="w-full p-2.5 rounded-xl border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs font-medium"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                          Page Main Title
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.processPage?.heroTitle || 'Our Process'}
+                          onChange={(e) => updateProcessHero('heroTitle', e.target.value)}
+                          className="w-full p-2.5 rounded-xl border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs font-serif font-bold"
                         />
                       </div>
                     </div>
 
-                    {/* Right: Text & Details */}
-                    <div className="md:col-span-7 space-y-3">
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
-                            Phase Name (e.g. Bandhana)
-                          </label>
-                          <input
-                            type="text"
-                            value={stageItem.phase}
-                            onChange={(e) => {
-                              const newStages = [...(formData.craftJourney?.stages || [])];
-                              newStages[index] = { ...stageItem, phase: e.target.value };
-                              setFormData({
-                                ...formData,
-                                craftJourney: {
-                                  ...(formData.craftJourney || ({} as any)),
-                                  stages: newStages
-                                }
-                              });
-                            }}
-                            className="w-full p-2 rounded-lg border border-heritage-gold/30 bg-white dark:bg-heritage-darkCard dark:text-white text-xs"
-                          />
-                        </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                        Hero Description
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={formData.processPage?.heroDescription || ''}
+                        onChange={(e) => updateProcessHero('heroDescription', e.target.value)}
+                        className="w-full p-2.5 rounded-xl border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs leading-relaxed resize-none"
+                      />
+                    </div>
 
-                        <div>
-                          <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
-                            Badge Tag
-                          </label>
-                          <input
-                            type="text"
-                            value={stageItem.badge}
-                            onChange={(e) => {
-                              const newStages = [...(formData.craftJourney?.stages || [])];
-                              newStages[index] = { ...stageItem, badge: e.target.value };
-                              setFormData({
-                                ...formData,
-                                craftJourney: {
-                                  ...(formData.craftJourney || ({} as any)),
-                                  stages: newStages
-                                }
-                              });
-                            }}
-                            className="w-full p-2 rounded-lg border border-heritage-gold/30 bg-white dark:bg-heritage-darkCard dark:text-white text-xs"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
-                          Stage Title
-                        </label>
-                        <input
-                          type="text"
-                          value={stageItem.title}
-                          onChange={(e) => {
-                            const newStages = [...(formData.craftJourney?.stages || [])];
-                            newStages[index] = { ...stageItem, title: e.target.value };
-                            setFormData({
-                              ...formData,
-                              craftJourney: {
-                                ...(formData.craftJourney || ({} as any)),
-                                stages: newStages
-                              }
-                            });
-                          }}
-                          className="w-full p-2 rounded-lg border border-heritage-gold/30 bg-white dark:bg-heritage-darkCard dark:text-white text-xs font-semibold"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
-                          Stage Subtitle
-                        </label>
-                        <input
-                          type="text"
-                          value={stageItem.subtitle}
-                          onChange={(e) => {
-                            const newStages = [...(formData.craftJourney?.stages || [])];
-                            newStages[index] = { ...stageItem, subtitle: e.target.value };
-                            setFormData({
-                              ...formData,
-                              craftJourney: {
-                                ...(formData.craftJourney || ({} as any)),
-                                stages: newStages
-                              }
-                            });
-                          }}
-                          className="w-full p-2 rounded-lg border border-heritage-gold/30 bg-white dark:bg-heritage-darkCard dark:text-white text-xs"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
-                          Photo Description Paragraph
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={stageItem.description}
-                          onChange={(e) => {
-                            const newStages = [...(formData.craftJourney?.stages || [])];
-                            newStages[index] = { ...stageItem, description: e.target.value };
-                            setFormData({
-                              ...formData,
-                              craftJourney: {
-                                ...(formData.craftJourney || ({} as any)),
-                                stages: newStages
-                              }
-                            });
-                          }}
-                          className="w-full p-2 rounded-lg border border-heritage-gold/30 bg-white dark:bg-heritage-darkCard dark:text-white text-xs resize-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
-                          Photo Caption Text
-                        </label>
-                        <input
-                          type="text"
-                          value={stageItem.caption}
-                          onChange={(e) => {
-                            const newStages = [...(formData.craftJourney?.stages || [])];
-                            newStages[index] = { ...stageItem, caption: e.target.value };
-                            setFormData({
-                              ...formData,
-                              craftJourney: {
-                                ...(formData.craftJourney || ({} as any)),
-                                stages: newStages
-                              }
-                            });
-                          }}
-                          className="w-full p-2 rounded-lg border border-heritage-gold/30 bg-white dark:bg-heritage-darkCard dark:text-white text-xs italic"
-                        />
-                      </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                        CTA Button Text
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.processPage?.heroCtaText || 'Discover the Craft'}
+                        onChange={(e) => updateProcessHero('heroCtaText', e.target.value)}
+                        className="w-full p-2.5 rounded-xl border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs"
+                      />
                     </div>
                   </div>
                 </div>
-              ))}
-            </div>
+              </div>
 
-            {/* Heritage Technique Bullet Points */}
-            <div className="pt-2 border-t border-heritage-gold/20 space-y-3">
-              <h4 className="font-serif font-bold text-xs uppercase text-heritage-charcoal dark:text-white">
-                Artisan Technique Footnotes
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
-                    Technique Point 1
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.craftJourney?.techniqueNote1 || ''}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        craftJourney: {
-                          ...(formData.craftJourney || ({} as any)),
-                          techniqueNote1: e.target.value
-                        }
-                      })
-                    }
-                    className="w-full p-2 rounded-lg border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs"
-                  />
+              {/* 2. THE SACRED PROCESS STAGES (SHARED) */}
+              <div className="space-y-5 mb-8">
+                <div className="flex items-center justify-between border-b border-heritage-gold/15 pb-2">
+                  <h4 className="font-serif font-bold text-base text-heritage-charcoal dark:text-white flex items-center gap-2">
+                    <Camera className="w-4 h-4 text-heritage-gold" />
+                    <span>2. Sacred Process Stages (Shared between Process Page & Home Teaser)</span>
+                  </h4>
+                  <span className="text-xs text-gray-400">
+                    {formData.processPage?.stages?.length || 0} Stages Active
+                  </span>
                 </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
-                    Technique Point 2
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.craftJourney?.techniqueNote2 || ''}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        craftJourney: {
-                          ...(formData.craftJourney || ({} as any)),
-                          techniqueNote2: e.target.value
-                        }
-                      })
-                    }
-                    className="w-full p-2 rounded-lg border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs"
-                  />
+
+                <div className="space-y-4">
+                  {(formData.processPage?.stages || []).map((stage, index) => (
+                    <div
+                      key={stage.id || index}
+                      className="p-4 sm:p-5 rounded-2xl bg-heritage-sand/15 dark:bg-heritage-darkSurface border border-heritage-gold/25 space-y-4"
+                    >
+                      {/* Stage Card Header */}
+                      <div className="flex items-center justify-between border-b border-heritage-gold/15 pb-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-7 h-7 rounded-full bg-heritage-crimson text-white font-serif font-bold text-xs flex items-center justify-center shadow-xs">
+                            {stage.step || `0${index + 1}`}
+                          </span>
+                          <span className="font-serif font-bold text-sm text-heritage-charcoal dark:text-white">
+                            Stage {index + 1}: {stage.title || 'Untitled Stage'}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          {/* Left/Right layout switch */}
+                          <div className="inline-flex items-center gap-1.5 text-[11px] text-gray-600 dark:text-gray-300 font-medium">
+                            <span>Image on:</span>
+                            <button
+                              type="button"
+                              onClick={() => updateProcessStage(index, { imageOnLeft: !stage.imageOnLeft })}
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                                stage.imageOnLeft
+                                  ? 'bg-heritage-crimson/15 text-heritage-crimson border border-heritage-crimson/30'
+                                  : 'bg-heritage-gold/20 text-heritage-charcoal border border-heritage-gold/40'
+                              }`}
+                            >
+                              {stage.imageOnLeft ? 'Left' : 'Right'}
+                            </button>
+                          </div>
+
+                          {/* Delete Stage */}
+                          {(formData.processPage?.stages?.length || 0) > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => deleteProcessStage(index)}
+                              className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                              title="Delete stage"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Stage Form Content */}
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                        {/* Image Preview & MediaUploader */}
+                        <div className="md:col-span-4 space-y-2">
+                          <div className="aspect-[16/11] rounded-xl overflow-hidden border border-heritage-gold/30 bg-white relative">
+                            <img
+                              src={stage.image}
+                              alt={stage.title}
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                (e.target as HTMLElement).setAttribute('src', '/images/process-hero-silk.jpg');
+                              }}
+                            />
+                          </div>
+
+                          <MediaUploader
+                            folder="cms"
+                            multiple={false}
+                            title={`Upload Stage ${stage.step} Photo`}
+                            onImagesSelected={(urls) => {
+                              if (urls[0]) updateProcessStage(index, { image: urls[0] });
+                            }}
+                          />
+
+                          <input
+                            type="text"
+                            value={stage.image}
+                            onChange={(e) => updateProcessStage(index, { image: e.target.value })}
+                            placeholder="Direct image URL"
+                            className="w-full p-2 rounded-lg border border-heritage-gold/30 bg-white dark:bg-heritage-darkCard dark:text-white text-xs"
+                          />
+                        </div>
+
+                        {/* Text Fields */}
+                        <div className="md:col-span-8 space-y-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div className="sm:col-span-1">
+                              <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                                Step Number
+                              </label>
+                              <input
+                                type="text"
+                                value={stage.step}
+                                onChange={(e) => updateProcessStage(index, { step: e.target.value })}
+                                placeholder="01"
+                                className="w-full p-2 rounded-lg border border-heritage-gold/30 bg-white dark:bg-heritage-darkCard dark:text-white text-xs font-mono font-bold"
+                              />
+                            </div>
+
+                            <div className="sm:col-span-2">
+                              <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                                Stage Title
+                              </label>
+                              <input
+                                type="text"
+                                value={stage.title}
+                                onChange={(e) => updateProcessStage(index, { title: e.target.value })}
+                                placeholder="Printing, Tying, etc."
+                                className="w-full p-2 rounded-lg border border-heritage-gold/30 bg-white dark:bg-heritage-darkCard dark:text-white text-xs font-semibold"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                              Subtitle / Tagline (Shown on Home Teaser)
+                            </label>
+                            <input
+                              type="text"
+                              value={stage.subtitle}
+                              onChange={(e) => updateProcessStage(index, { subtitle: e.target.value })}
+                              placeholder="e.g. Hand-carved wooden blocks"
+                              className="w-full p-2 rounded-lg border border-heritage-gold/30 bg-white dark:bg-heritage-darkCard dark:text-white text-xs"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                              Full Detailed Narrative (Shown on Process Page)
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={stage.description}
+                              onChange={(e) => updateProcessStage(index, { description: e.target.value })}
+                              placeholder="Detailed description of this craft step..."
+                              className="w-full p-2 rounded-lg border border-heritage-gold/30 bg-white dark:bg-heritage-darkCard dark:text-white text-xs leading-relaxed resize-none"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. HOME PAGE TEASER CARD SETTINGS */}
+              <div className="space-y-4 mb-8">
+                <h4 className="font-serif font-bold text-base text-heritage-charcoal dark:text-white flex items-center gap-2 border-b border-heritage-gold/15 pb-2">
+                  <Layers className="w-4 h-4 text-heritage-gold" />
+                  <span>3. Home Page Process Teaser Card</span>
+                </h4>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                      Teaser Pill Badge
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.processPage?.teaserBadge || 'The Heritage Craft'}
+                      onChange={(e) => updateProcessHero('teaserBadge', e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                      Teaser Heading
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.processPage?.teaserHeading || 'The Journey of Our Process'}
+                      onChange={(e) => updateProcessHero('teaserHeading', e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs font-serif font-bold"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                      Teaser Subtitle
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.processPage?.teaserSubtitle || ''}
+                      onChange={(e) => updateProcessHero('teaserSubtitle', e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                      Teaser Button Text
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.processPage?.teaserBtnText || 'Explore Full 5-Stage Process'}
+                      onChange={(e) => updateProcessHero('teaserBtnText', e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. PROCESS PAGE BOTTOM BANNER */}
+              <div className="space-y-4">
+                <h4 className="font-serif font-bold text-base text-heritage-charcoal dark:text-white flex items-center gap-2 border-b border-heritage-gold/15 pb-2">
+                  <FileText className="w-4 h-4 text-heritage-gold" />
+                  <span>4. Process Page Footer Heritage Banner</span>
+                </h4>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                      Banner Title
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.processPage?.bannerTitle || 'A Craft Rooted in Tradition'}
+                      onChange={(e) => updateProcessHero('bannerTitle', e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs font-serif font-bold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                      Banner Subtitle
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.processPage?.bannerSubtitle || 'Handmade with love, for you.'}
+                      onChange={(e) => updateProcessHero('bannerSubtitle', e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs italic"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                      Banner Button Text
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.processPage?.bannerBtnText || 'Explore Our Collection'}
+                      onChange={(e) => updateProcessHero('bannerBtnText', e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-heritage-gold/30 bg-heritage-sand/15 dark:bg-heritage-darkSurface dark:text-white text-xs"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
