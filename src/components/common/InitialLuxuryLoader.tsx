@@ -32,21 +32,17 @@ export const InitialLuxuryLoader: React.FC<InitialLuxuryLoaderProps> = ({ isLoad
       <div className="absolute inset-0 bg-radial from-[#4A121A]/30 via-transparent to-[#191514] pointer-events-none" />
 
       <div className="relative z-10 flex flex-col items-center text-center px-6 max-w-sm">
-        {/* Animated Bandhani Rosette Knot Motif */}
-        <div className="relative flex items-center justify-center w-20 h-20 mb-6">
+        {/* Animated Bandhanu Brand Emblem */}
+        <div className="relative flex items-center justify-center w-24 h-24 mb-6">
           {/* Subtle outer breathing ring */}
-          <div className="absolute inset-0 rounded-full bg-[#C29D59]/10 animate-ping opacity-30" />
-          <div className="absolute inset-2 rounded-full border border-[#C29D59]/30 animate-pulse" />
+          <div className="absolute inset-0 rounded-full bg-[#C29D59]/15 animate-ping opacity-30" />
+          <div className="absolute inset-1 rounded-full border border-[#C29D59]/40 animate-pulse" />
 
-          {/* Traditional Bandhani Concentric Dot Emblem */}
-          <svg viewBox="0 0 100 100" className="w-14 h-14 drop-shadow-[0_0_15px_rgba(212,175,55,0.3)]">
-            <circle cx="50" cy="50" r="46" fill="#4A121A" />
-            <circle cx="50" cy="50" r="36" fill="#9B111E" />
-            <circle cx="50" cy="50" r="26" fill="#C85A32" />
-            <circle cx="50" cy="50" r="16" fill="#F4A228" />
-            <circle cx="50" cy="50" r="8" fill="#FFFDF9" />
-            <circle cx="50" cy="50" r="3" fill="#4A121A" />
-          </svg>
+          <img
+            src="/logo.png"
+            alt="Bandhanu"
+            className="relative w-20 h-20 rounded-full object-cover shadow-[0_0_24px_rgba(194,157,89,0.35)] ring-2 ring-[#C29D59]/50"
+          />
         </div>
 
         {/* Brand Typographic Title */}

@@ -28,17 +28,24 @@ export const Footer: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row items-center justify-between gap-6">
           
-          {/* Left: Brand Monogram / Logo */}
+          {/* Left: Brand Emblem + Monogram / Logo */}
           <div
             onClick={() => handleNav('home')}
-            className="cursor-pointer text-center md:text-left select-none"
+            className="cursor-pointer flex items-center gap-3.5 text-left select-none group"
           >
-            <span className="font-serif font-bold text-2xl sm:text-3xl tracking-[0.14em] text-[#FBF8F3] block leading-none">
-              {profile.businessName || 'BANDHANU'}
-            </span>
-            <span className="block text-[8.5px] tracking-[0.25em] text-[#D8C7B5] uppercase font-medium mt-1">
-              {profile.tagline || 'Tie and Dye Textile'}
-            </span>
+            <img
+              src="/logo.png"
+              alt={profile.businessName || 'Bandhanu Logo'}
+              className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover shrink-0 ring-1 ring-[#C29D59]/50 shadow-md group-hover:scale-105 transition-transform duration-300"
+            />
+            <div>
+              <span className="font-serif font-bold text-2xl sm:text-3xl tracking-[0.14em] text-[#FBF8F3] block leading-none">
+                {profile.businessName || 'BANDHANU'}
+              </span>
+              <span className="block text-[8.5px] tracking-[0.25em] text-[#D8C7B5] uppercase font-medium mt-1">
+                {profile.tagline || 'Tie and Dye Textile'}
+              </span>
+            </div>
           </div>
 
           {/* Center: Clean Horizontal Navigation Links */}

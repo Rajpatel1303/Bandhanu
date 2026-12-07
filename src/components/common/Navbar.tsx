@@ -95,17 +95,24 @@ export const Navbar: React.FC = () => {
               </button>
             </div>
 
-            {/* Left: Classic Typographic Logo connected to Profile Data */}
+            {/* Left: Brand Emblem + Typographic Logo connected to Profile Data */}
             <div
               onClick={() => handleNavClick('home')}
-              className="cursor-pointer text-center md:text-left group select-none min-w-0"
+              className="cursor-pointer flex items-center gap-2.5 sm:gap-3 group select-none min-w-0"
             >
-              <span className="font-serif font-bold text-xl xs:text-2xl sm:text-3xl tracking-[0.08em] sm:tracking-[0.12em] text-[#4A121A] block leading-none group-hover:text-[#380D13] transition-colors truncate">
-                {profile.businessName || 'BANDHANU'}
-              </span>
-              <span className="block text-[7.5px] sm:text-[9.5px] tracking-[0.18em] sm:tracking-[0.25em] text-[#6E6259] uppercase font-medium mt-1 truncate">
-                {profile.tagline || 'Tie and Dye Textile'}
-              </span>
+              <img
+                src="/logo.png"
+                alt={profile.businessName || 'Bandhanu Logo'}
+                className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover shrink-0 ring-1 ring-[#C29D59]/50 shadow-xs group-hover:scale-105 transition-transform duration-300"
+              />
+              <div className="text-left min-w-0">
+                <span className="font-serif font-bold text-xl xs:text-2xl sm:text-3xl tracking-[0.08em] sm:tracking-[0.12em] text-[#4A121A] block leading-none group-hover:text-[#380D13] transition-colors truncate">
+                  {profile.businessName || 'BANDHANU'}
+                </span>
+                <span className="block text-[7.5px] sm:text-[9.5px] tracking-[0.18em] sm:tracking-[0.25em] text-[#6E6259] uppercase font-medium mt-1 truncate">
+                  {profile.tagline || 'Tie and Dye Textile'}
+                </span>
+              </div>
             </div>
 
             {/* Center: Desktop Navigation Links */}
