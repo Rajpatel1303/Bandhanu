@@ -15,6 +15,43 @@ const jsonResponse = (data: any, status = 200) => {
   });
 };
 
+const dataUriToBinaryResponse = (src: string, cacheSeconds = 86400): Response => {
+  if (!src) {
+    return new Response('Image not found', { status: 404 });
+  }
+  if (!src.startsWith('data:')) {
+    return Response.redirect(src, 302);
+  }
+  const match = src.match(/^data:([^;]+);base64,(.+)$/s);
+  if (!match) {
+    return new Response('Invalid image data', { status: 400 });
+  }
+  const mimeType = match[1] || 'image/webp';
+  const base64 = match[2];
+  const binaryStr = atob(base64);
+  const bytes = new Uint8Array(binaryStr.length);
+  for (let i = 0; i < binaryStr.length; i++) {
+    bytes[i] = binaryStr.charCodeAt(i);
+  }
+  return new Response(bytes, {
+    status: 200,
+    headers: {
+      'Content-Type': mimeType,
+      'Cache-Control': `public, max-age=${cacheSeconds}, stale-while-revalidate=604800`,
+      'Access-Control-Allow-Origin': '*'
+    }
+  });
+};
+
+const toLiteProductImages = (productId: string, images: string[]): string[] => {
+  if (!Array.isArray(images)) return [];
+  return images.map((img, idx) =>
+    typeof img === 'string' && img.startsWith('data:image/')
+      ? `/api/product-image/${encodeURIComponent(productId)}/${idx}`
+      : img
+  );
+};
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -36,45 +73,72 @@ export default {
         const path = url.pathname.replace(/^\/api\/?/, '');
         const method = request.method;
 
+        // --- 0. FAST BINARY IMAGE SERVING (Cached at CDN & Browser) ---
+        if (method === 'GET' && path.startsWith('product-image/')) {
+          const parts = path.split('/');
+          const prodId = decodeURIComponent(parts[1] || '');
+          const imgIdx = Number(parts[2] ?? 0);
+          if (!prodId || Number.isNaN(imgIdx) || imgIdx < 0) {
+            return new Response('Invalid image request', { status: 400 });
+          }
+          const row: any = await env.DB.prepare('SELECT images FROM products WHERE id = ?').bind(prodId).first();
+          const imgs: string[] = row?.images ? JSON.parse(row.images) : [];
+          return dataUriToBinaryResponse(imgs[imgIdx] || '');
+        }
+
+        if (method === 'GET' && path.startsWith('category-image/')) {
+          const parts = path.split('/');
+          const catId = decodeURIComponent(parts[1] || '');
+          if (!catId) {
+            return new Response('Invalid image request', { status: 400 });
+          }
+          const row: any = await env.DB.prepare('SELECT image FROM categories WHERE id = ?').bind(catId).first();
+          return dataUriToBinaryResponse(row?.image || '');
+        }
+
         // --- 1. PRODUCTS API ---
         if (path === 'products' || path.startsWith('products/')) {
           const parts = path.split('/');
           const productId = parts[1];
 
-          // GET /api/products (supports ?featured=1 for fast initial homepage load)
+          // GET /api/products (supports ?featured=1 and ?lite=1 for instant loading)
           if (method === 'GET' && !productId) {
             const featuredOnly = url.searchParams.get('featured') === '1';
+            const liteMode = url.searchParams.get('lite') === '1';
             const query = featuredOnly
               ? 'SELECT * FROM products ORDER BY is_featured DESC, created_at DESC LIMIT 12'
               : 'SELECT * FROM products ORDER BY created_at DESC';
             const { results } = await env.DB.prepare(query).all();
 
-            const mapped = (results || []).map((row: any) => ({
-              id: row.id,
-              title: row.title,
-              subtitle: row.subtitle || '',
-              sku: row.sku,
-              category: row.category,
-              subCategory: row.sub_category || undefined,
-              price: Number(row.price),
-              originalPrice: row.original_price ? Number(row.original_price) : undefined,
-              fabric: row.fabric || '',
-              craftTechnique: row.craft_technique || '',
-              knotCount: row.knot_count || undefined,
-              availability: row.availability || 'in_stock',
-              leadTime: row.lead_time || undefined,
-              isFeatured: Boolean(row.is_featured),
-              isNewDrop: Boolean(row.is_new_drop),
-              images: row.images ? JSON.parse(row.images) : [],
-              colors: row.colors ? JSON.parse(row.colors) : [],
-              description: row.description || '',
-              features: row.features ? JSON.parse(row.features) : [],
-              washCare: row.wash_care || '',
-              dimensions: row.dimensions || undefined,
-              views: Number(row.views || 0),
-              enquiriesCount: Number(row.enquiries_count || 0),
-              createdAt: row.created_at
-            }));
+            const mapped = (results || []).map((row: any) => {
+              const parsedImages = row.images ? JSON.parse(row.images) : [];
+              return {
+                id: row.id,
+                title: row.title,
+                subtitle: row.subtitle || '',
+                sku: row.sku,
+                category: row.category,
+                subCategory: row.sub_category || undefined,
+                price: Number(row.price),
+                originalPrice: row.original_price ? Number(row.original_price) : undefined,
+                fabric: row.fabric || '',
+                craftTechnique: row.craft_technique || '',
+                knotCount: row.knot_count || undefined,
+                availability: row.availability || 'in_stock',
+                leadTime: row.lead_time || undefined,
+                isFeatured: Boolean(row.is_featured),
+                isNewDrop: Boolean(row.is_new_drop),
+                images: liteMode ? toLiteProductImages(row.id, parsedImages) : parsedImages,
+                colors: row.colors ? JSON.parse(row.colors) : [],
+                description: row.description || '',
+                features: row.features ? JSON.parse(row.features) : [],
+                washCare: row.wash_care || '',
+                dimensions: row.dimensions || undefined,
+                views: Number(row.views || 0),
+                enquiriesCount: Number(row.enquiries_count || 0),
+                createdAt: row.created_at
+              };
+            });
 
             return jsonResponse({ success: true, data: mapped });
           }
@@ -144,7 +208,22 @@ export default {
             if (body.leadTime !== undefined) { fields.push('lead_time = ?'); values.push(body.leadTime); }
             if (body.isFeatured !== undefined) { fields.push('is_featured = ?'); values.push(body.isFeatured ? 1 : 0); }
             if (body.isNewDrop !== undefined) { fields.push('is_new_drop = ?'); values.push(body.isNewDrop ? 1 : 0); }
-            if (body.images !== undefined) { fields.push('images = ?'); values.push(JSON.stringify(body.images)); }
+            if (body.images !== undefined) {
+              let resolvedImages = body.images;
+              if (Array.isArray(body.images) && body.images.some((u: any) => typeof u === 'string' && u.startsWith('/api/product-image/'))) {
+                const existingRow: any = await env.DB.prepare('SELECT images FROM products WHERE id = ?').bind(productId).first();
+                const existingImages: string[] = existingRow?.images ? JSON.parse(existingRow.images) : [];
+                resolvedImages = body.images.map((u: string) => {
+                  if (typeof u === 'string' && u.startsWith('/api/product-image/')) {
+                    const idx = Number(u.split('/').pop());
+                    return existingImages[idx] ?? u;
+                  }
+                  return u;
+                });
+              }
+              fields.push('images = ?');
+              values.push(JSON.stringify(resolvedImages));
+            }
             if (body.colors !== undefined) { fields.push('colors = ?'); values.push(JSON.stringify(body.colors)); }
             if (body.description !== undefined) { fields.push('description = ?'); values.push(body.description); }
             if (body.features !== undefined) { fields.push('features = ?'); values.push(JSON.stringify(body.features)); }
@@ -174,23 +253,38 @@ export default {
           const catId = parts[1];
 
           if (method === 'GET') {
+            const liteMode = url.searchParams.get('lite') === '1';
             const { results } = await env.DB.prepare('SELECT * FROM categories').all();
-            const mapped = (results || []).map((row: any) => ({
-              id: row.id,
-              name: row.name,
-              slug: row.slug,
-              description: row.description || '',
-              image: row.image || '',
-              badge: row.badge || undefined,
-              isActive: Boolean(row.is_active),
-              subCategories: row.sub_categories ? JSON.parse(row.sub_categories) : []
-            }));
+            const mapped = (results || []).map((row: any) => {
+              const rawImg = row.image || '';
+              const img =
+                liteMode && rawImg.startsWith('data:image/')
+                  ? `/api/category-image/${encodeURIComponent(row.id)}`
+                  : rawImg;
+              return {
+                id: row.id,
+                name: row.name,
+                slug: row.slug,
+                description: row.description || '',
+                image: img,
+                badge: row.badge || undefined,
+                isActive: Boolean(row.is_active),
+                subCategories: row.sub_categories ? JSON.parse(row.sub_categories) : []
+              };
+            });
             return jsonResponse({ success: true, data: mapped });
           }
 
           if (method === 'POST') {
             const body: any = await request.json();
             const id = body.id || `cat-${Date.now()}`;
+            let resolvedImage = body.image || '';
+            if (typeof resolvedImage === 'string' && resolvedImage.startsWith('/api/category-image/')) {
+              const existingRow: any = await env.DB.prepare('SELECT image FROM categories WHERE id = ?').bind(id).first();
+              if (existingRow?.image) {
+                resolvedImage = existingRow.image;
+              }
+            }
             await env.DB.prepare(`
               INSERT OR REPLACE INTO categories (id, name, slug, description, image, badge, is_active, sub_categories)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -199,7 +293,7 @@ export default {
               body.name || '',
               body.slug || '',
               body.description || '',
-              body.image || '',
+              resolvedImage,
               body.badge || null,
               body.isActive !== false ? 1 : 0,
               JSON.stringify(body.subCategories || [])

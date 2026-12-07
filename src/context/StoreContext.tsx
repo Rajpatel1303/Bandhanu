@@ -820,10 +820,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       let connectedToD1 = false;
       let fullProductsLoaded = false;
 
-      // 1. Try Cloudflare D1 backend API first (progressive + fast boot)
+      // 1. Try Cloudflare D1 backend API first (progressive + fast boot with ?lite=1 image URLs)
       try {
         // Start full products & enquiries in background immediately
-        const fullProductsPromise = fetch('/api/products', { signal: controller.signal })
+        const fullProductsPromise = fetch('/api/products?lite=1', { signal: controller.signal })
           .then(async (res) => {
             if (res.ok && isJson(res)) {
               const json = await res.json();
@@ -861,7 +861,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               }
             })
             .catch(() => {}),
-          fetch('/api/categories', { signal: controller.signal })
+          fetch('/api/categories?lite=1', { signal: controller.signal })
             .then(async (res) => {
               if (res.ok && isJson(res)) {
                 const json = await res.json();
@@ -889,7 +889,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           criticalRequests.push(fullProductsPromise);
         } else {
           criticalRequests.push(
-            fetch('/api/products?featured=1', { signal: controller.signal })
+            fetch('/api/products?featured=1&lite=1', { signal: controller.signal })
               .then(async (res) => {
                 if (res.ok && isJson(res)) {
                   const json = await res.json();
