@@ -175,7 +175,7 @@ export const CataloguePage: React.FC = () => {
           </div>
 
           <div className="text-xs text-heritage-charcoal/60 dark:text-gray-400 font-mono">
-            Showing <strong className="text-heritage-crimson dark:text-heritage-gold">{filteredProducts.length}</strong> of {products.length} Heirloom Pieces
+            Showing <strong className="text-heritage-crimson dark:text-heritage-gold">{filteredProducts.length}</strong> of {products.length} Products
           </div>
         </div>
 

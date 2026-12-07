@@ -41,11 +41,13 @@ export default {
           const parts = path.split('/');
           const productId = parts[1];
 
-          // GET /api/products
+          // GET /api/products (supports ?featured=1 for fast initial homepage load)
           if (method === 'GET' && !productId) {
-            const { results } = await env.DB.prepare(
-              'SELECT * FROM products ORDER BY created_at DESC'
-            ).all();
+            const featuredOnly = url.searchParams.get('featured') === '1';
+            const query = featuredOnly
+              ? 'SELECT * FROM products ORDER BY is_featured DESC, created_at DESC LIMIT 12'
+              : 'SELECT * FROM products ORDER BY created_at DESC';
+            const { results } = await env.DB.prepare(query).all();
 
             const mapped = (results || []).map((row: any) => ({
               id: row.id,

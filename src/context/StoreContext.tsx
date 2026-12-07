@@ -802,76 +802,123 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Load live data from Cloudflare D1 Cloud Database (and Supabase fallback)
   useEffect(() => {
-    // Safety failsafe timer: Ensure visitor is never trapped on loader on ultra-slow/offline connections
-    const safetyTimer = setTimeout(() => {
-      setIsInitialLoading(false);
-    }, 3500);
+    const controller = new AbortController();
+    // Fetch-dependent safety timeout: only aborts hung network requests after 12s
+    const abortTimer = setTimeout(() => {
+      controller.abort();
+    }, 12000);
 
     const fetchLiveCloudData = async () => {
-      // 1. Try Cloudflare D1 backend API first
+      const isJson = (res: Response) => res.headers.get('content-type')?.includes('application/json');
+      const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
+      const needsFullProductsOnBoot =
+        rawHash.startsWith('catalogue') ||
+        rawHash.startsWith('product') ||
+        rawHash.startsWith('wishlist') ||
+        rawHash.startsWith('studio-access');
+
+      let connectedToD1 = false;
+      let fullProductsLoaded = false;
+
+      // 1. Try Cloudflare D1 backend API first (progressive + fast boot)
       try {
-        const [prodRes, catRes, profRes, contentRes, enqRes] = await Promise.allSettled([
-          fetch('/api/products'),
-          fetch('/api/categories'),
-          fetch('/api/profile'),
-          fetch('/api/site-content'),
-          fetch('/api/enquiries')
-        ]);
+        // Start full products & enquiries in background immediately
+        const fullProductsPromise = fetch('/api/products', { signal: controller.signal })
+          .then(async (res) => {
+            if (res.ok && isJson(res)) {
+              const json = await res.json();
+              if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+                fullProductsLoaded = true;
+                setProducts(json.data);
+                connectedToD1 = true;
+                setDbStatus('connected');
+              }
+            }
+          })
+          .catch(() => {});
 
-        let connectedToD1 = false;
-        const isJson = (res: Response) => res.headers.get('content-type')?.includes('application/json');
+        const enquiriesPromise = fetch('/api/enquiries', { signal: controller.signal })
+          .then(async (res) => {
+            if (res.ok && isJson(res)) {
+              const json = await res.json();
+              if (json.success && Array.isArray(json.data)) {
+                setEnquiryLogs(json.data);
+              }
+            }
+          })
+          .catch(() => {});
 
-        // Process Products
-        if (prodRes.status === 'fulfilled' && prodRes.value.ok && isJson(prodRes.value)) {
-          const json = await prodRes.value.json();
-          if (json.success && Array.isArray(json.data) && json.data.length > 0) {
-            setProducts(json.data);
-            connectedToD1 = true;
-          }
+        // Critical fast endpoints needed before revealing the storefront
+        const criticalRequests: Promise<void>[] = [
+          fetch('/api/site-content', { signal: controller.signal })
+            .then(async (res) => {
+              if (res.ok && isJson(res)) {
+                const json = await res.json();
+                if (json.success && json.data && Object.keys(json.data).length > 0) {
+                  setSiteContent(prev => ({ ...prev, ...json.data }));
+                  connectedToD1 = true;
+                }
+              }
+            })
+            .catch(() => {}),
+          fetch('/api/categories', { signal: controller.signal })
+            .then(async (res) => {
+              if (res.ok && isJson(res)) {
+                const json = await res.json();
+                if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+                  setCategories(json.data);
+                  connectedToD1 = true;
+                }
+              }
+            })
+            .catch(() => {}),
+          fetch('/api/profile', { signal: controller.signal })
+            .then(async (res) => {
+              if (res.ok && isJson(res)) {
+                const json = await res.json();
+                if (json.success && json.data && json.data.whatsappNumber) {
+                  setProfile(prev => ({ ...prev, ...json.data }));
+                  connectedToD1 = true;
+                }
+              }
+            })
+            .catch(() => {})
+        ];
+
+        if (needsFullProductsOnBoot) {
+          criticalRequests.push(fullProductsPromise);
+        } else {
+          criticalRequests.push(
+            fetch('/api/products?featured=1', { signal: controller.signal })
+              .then(async (res) => {
+                if (res.ok && isJson(res)) {
+                  const json = await res.json();
+                  if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+                    if (!fullProductsLoaded) {
+                      setProducts(json.data);
+                    }
+                    connectedToD1 = true;
+                  }
+                }
+              })
+              .catch(() => {})
+          );
         }
 
-        // Process Categories
-        if (catRes.status === 'fulfilled' && catRes.value.ok && isJson(catRes.value)) {
-          const json = await catRes.value.json();
-          if (json.success && Array.isArray(json.data) && json.data.length > 0) {
-            setCategories(json.data);
-            connectedToD1 = true;
-          }
-        }
-
-        // Process Profile
-        if (profRes.status === 'fulfilled' && profRes.value.ok && isJson(profRes.value)) {
-          const json = await profRes.value.json();
-          if (json.success && json.data && json.data.whatsappNumber) {
-            setProfile(prev => ({ ...prev, ...json.data }));
-            connectedToD1 = true;
-          }
-        }
-
-        // Process Site Content
-        if (contentRes.status === 'fulfilled' && contentRes.value.ok && isJson(contentRes.value)) {
-          const json = await contentRes.value.json();
-          if (json.success && json.data && Object.keys(json.data).length > 0) {
-            setSiteContent(prev => ({ ...prev, ...json.data }));
-            connectedToD1 = true;
-          }
-        }
-
-        // Process Enquiries
-        if (enqRes.status === 'fulfilled' && enqRes.value.ok && isJson(enqRes.value)) {
-          const json = await enqRes.value.json();
-          if (json.success && Array.isArray(json.data)) {
-            setEnquiryLogs(json.data);
-          }
-        }
+        await Promise.allSettled(criticalRequests);
 
         if (connectedToD1) {
           setDbStatus('connected');
           setIsInitialLoading(false);
+          // Keep background promises referenced (they will update full catalogue & enquiries silently)
+          void fullProductsPromise;
+          void enquiriesPromise;
           return;
         }
       } catch (e) {
         console.log('D1 local notice:', e);
+      } finally {
+        clearTimeout(abortTimer);
       }
 
       // 2. Supabase fallback if configured
@@ -925,7 +972,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
 
     fetchLiveCloudData();
-    return () => clearTimeout(safetyTimer);
+    return () => {
+      clearTimeout(abortTimer);
+      controller.abort();
+    };
   }, []);
 
   // URL Hash Routing Synchronization (Dedicated routes & Secret studio route)

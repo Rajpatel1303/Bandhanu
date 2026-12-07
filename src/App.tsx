@@ -98,18 +98,20 @@ const AppContent: React.FC = () => {
   return (
     <>
       <InitialLuxuryLoader isLoading={isInitialLoading} />
-      <div className="min-h-screen flex flex-col bg-heritage-cream dark:bg-heritage-darkSurface text-heritage-charcoal selection:bg-heritage-gold/30 selection:text-heritage-crimson">
-        <Navbar />
+      {!isInitialLoading && (
+        <div className="min-h-screen flex flex-col bg-heritage-cream dark:bg-heritage-darkSurface text-heritage-charcoal selection:bg-heritage-gold/30 selection:text-heritage-crimson">
+          <Navbar />
 
-        <main className="flex-grow">
-          {renderCurrentPage()}
-        </main>
+          <main className="flex-grow">
+            {renderCurrentPage()}
+          </main>
 
-        {currentPage !== 'process' && <Footer />}
+          {currentPage !== 'process' && <Footer />}
 
-        <FloatingWhatsApp />
-        <QuickViewModal />
-      </div>
+          <FloatingWhatsApp />
+          <QuickViewModal />
+        </div>
+      )}
     </>
   );
 };
